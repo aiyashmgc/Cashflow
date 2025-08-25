@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>MGC Pricing Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles to override/extend Tailwind if needed, mostly for fonts and specific elements */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c; /* Tailwind gray-900 */
+            color: #f7fafc; /* Tailwind gray-100 */
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .tabpane {
+            display: none;
+        }
+        .tabpane.active {
+            display: block;
+        }
+        /* Specific input styling for right alignment */
+        input[type="number"] {
+            text-align: right;
+        }
+        /* Scrollbar styling for a cleaner look */
+        .scrollbox::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .scrollbox::-webkit-scrollbar-track {
+            background: #2d3748; /* Tailwind gray-800 */
+            border-radius: 10px;
+        }
+        .scrollbox::-webkit-scrollbar-thumb {
+            background: #4a5568; /* Tailwind gray-700 */
+            border-radius: 10px;
+        }
+        .scrollbox::-webkit-scrollbar-thumb:hover {
+            background: #a0aec0; /* Tailwind gray-500 */
+        }
+        /* Modal Overlay */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-overlay.open {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background-color: #1a202c; /* gray-900 */
+            padding: 2rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            max-width: 90%;
+            max-height: 90%;
+            overflow-y: auto;
+            color: #e2e8f0; /* gray-200 */
+            position: relative;
+        }
+        .modal-close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            color: #cbd5e0; /* gray-400 */
+            cursor: pointer;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+</head>
+<body class="min-h-screen flex flex-col">
+    <header class="bg-gray-800 p-3 flex items-center justify-between shadow-md sticky top-0 z-20 border-b border-gray-700">
+        <div class="text-2xl font-bold text-teal-400">MGC Pricing</div>
+        <div class="flex items-center space-x-3">
+            <label class="text-gray-300">Project:</label>
+            <select id="projectSelect" class="bg-gray-700 text-gray-100 border border-gray-600 rounded-md p-2 focus:ring-2 focus:ring-teal-500 focus:border-transparent"></select>
+            <button id="newProjectBtn" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2 px-4 rounded-md transition duration-200">+ New Project</button>
+            <button id="renameProjectBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md transition duration-200">Rename</button>
+            <button id="deleteProjectBtn" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-md transition duration-200">Delete</button>
+        </div>
+    </header>
+
+    <nav class="bg-gray-800 p-2 flex space-x-2 border-b border-gray-700 sticky top-[64px] z-10">
+        <button class="tab px-4 py-2 rounded-lg text-gray-300 hover:bg-gray-700 transition duration-200 focus:outline-none focus:ring-2 focus:ring-teal-500" data-tab="inputs">Inputs</button>
+        <button class="tab px-4 py-2 rounded-lg text-gray-300 hover:bg-gray-700 transition duration-200 focus:outline-none focus:ring-2 focus:ring-teal-500" data-tab="formula">Formula Setup</button>
+        <button class="tab px-4 py-2 rounded-lg text-gray-300 hover:bg-gray-700 transition duration-200 focus:outline-none focus:ring-2 focus:ring-teal-500" data-tab="results">Results</button>
+        <button class="tab px-4 py-2 rounded-lg text-gray-300 hover:bg-gray-700 transition duration-200 focus:outline-none focus:ring-2 focus:ring-teal-500" data-tab="purchase">Material Purchase</button>
+        <button class="tab px-4 py-2 rounded-lg text-gray-300 hover:bg-gray-700 transition duration-200 focus:outline-none focus:ring-2 focus:ring-teal-500" data-tab="payments">Payments Tracker</button>
+    </nav>
+
+    <main class="flex-grow p-4 bg-gray-900 overflow-auto">
+        <section id="inputs" class="tabpane active">
+            <div class="flex justify-end space-x-2 mb-4">
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="inputs" data-kind="png">Export PNG</button>
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="inputs" data-kind="pdf">Export PDF</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+                <div class="card bg-blue-100 text-blue-900 p-6 rounded-lg shadow-lg">
+                    <h3 class="text-xl font-semibold mb-4">Project Expenses (Rs.)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <label class="flex justify-between items-center text-sm font-medium">Daily Expenses (per day)
+                            <input type="number" id="inDaily" step="1" class="ml-2 w-32 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                        </label>
+                        <label class="flex justify-between items-center text-sm font-medium">Transport (per trip)
+                            <input type="number" id="inTransport" step="1" class="ml-2 w-32 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                        </label>
+                        <label class="flex justify-between items-center text-sm font-medium">Other Costs (Lump Sum)
+                            <input type="number" id="inOtherLump" step="1" class="ml-2 w-32 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                        </label>
+                        <label class="flex justify-between items-center text-sm font-medium">Teams (people)
+                            <input type="number" id="inTeams" step="1" min="1" class="ml-2 w-32 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                        </label>
+                        <label class="flex justify-between items-center text-sm font-medium" id="labelDays">Project Days
+                            <input type="number" id="inProjectDays" step="1" min="0" class="ml-2 w-32 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                        </label>
+                        <label class="flex justify-between items-center text-sm font-medium" id="labelTrips">Transport Trips
+                            <input type="number" id="inTransportTrips" step="1" min="0" class="ml-2 w-32 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                        </label>
+                    </div>
+                    <small class="text-xs text-blue-700 mt-3 block">Comments: Lump sum, transport and daily expenses are allocated to areas by gypsum board weightage. Project Days/Transport Trips auto-calculate but can be overridden; clear the input to revert to auto-calculation.</small>
+                </div>
+
+                <div class="card bg-blue-100 text-blue-900 p-6 rounded-lg shadow-lg">
+                    <h3 class="text-xl font-semibold mb-4">Project Supplies (whole project)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2">
+                        <div>
+                            <div class="text-sm font-medium mb-1">L Channel</div>
+                            <label class="flex justify-between items-center text-sm">Qty
+                                <input type="number" id="inLQty" step="1" class="ml-2 w-24 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            </label>
+                        </div>
+                        <div>
+                            <div class="text-sm font-medium mb-1">Roller / Consumables</div>
+                            <label class="flex justify-between items-center text-sm">Qty
+                                <input type="number" id="inRollerQty" step="1" class="ml-2 w-24 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            </label>
+                        </div>
+                        <div>
+                            <div class="text-sm font-medium mb-1">Paint Brush</div>
+                            <label class="flex justify-between items-center text-sm">Qty
+                                <input type="number" id="inBrushQty" step="1" class="ml-2 w-24 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            </label>
+                        </div>
+                        <div>
+                            <div class="text-sm font-medium mb-1">Drill Bit</div>
+                            <label class="flex justify-between items-center text-sm">Qty
+                                <input type="number" id="inDrillBitQty" step="1" class="ml-2 w-24 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            </label>
+                        </div>
+                        <div>
+                            <div class="text-sm font-medium mb-1">Hilty Bit</div>
+                            <label class="flex justify-between items-center text-sm">Qty
+                                <input type="number" id="inHiltyBitQty" step="1" class="ml-2 w-24 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-500">
+                            </label>
+                        </div>
+                        <div>
+                            <div class="text-sm font-medium mb-1">Scaffolding</div>
+                            <label class="flex justify-between items-center text-sm">Days
+                                <input type="number" id="inScaffoldingDays" step="1" class="ml-2 w-24 px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            </label>
+                        </div>
+                    </div>
+                    <small class="text-xs text-blue-700 mt-3 block">Comments: These are not auto-calculated; enter required quantities for the whole project. Unit prices for these are taken from 'Material Unit Prices'.</small>
+                </div>
+
+                <div class="card bg-blue-100 text-blue-900 p-6 rounded-lg shadow-lg col-span-full">
+                    <h3 class="text-xl font-semibold mb-4">Material Unit Prices (Rs.)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
+                        <div>
+                            <div class="font-semibold text-lg mb-2">Gypsum Related</div>
+                            <label class="flex justify-between items-center text-sm">Gypsum Board (each) <input type="number" id="pBoard" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">GI Channel (piece) <input type="number" id="pGI" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Gypsum Screws (1000 pcs) <input type="number" id="pGScrew" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Rivet Screws (boxes) <input type="number" id="pRivet" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Hilty Screw (piece) <input type="number" id="pHilty" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Wall Plug (piece) <input type="number" id="pPlug" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Gypsum Gum (25Kg) <input type="number" id="pGypsumGum" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                        </div>
+                        <div>
+                            <div class="font-semibold text-lg mb-2">Paint Related</div>
+                            <label class="flex justify-between items-center text-sm">Putty Pack <input type="number" id="pPutty" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Wall Filler (20L) <input type="number" id="pFiller" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Primer (20L) <input type="number" id="pPrimer" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Finish Paint (20L) <input type="number" id="pPaint" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                        </div>
+                        <div>
+                            <div class="font-semibold text-lg mb-2">Other</div>
+                            <label class="flex justify-between items-center text-sm">L Channel (unit) <input type="number" id="pLchan" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Roller / Consumables (piece) <input type="number" id="pRoller" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Paint Brush (piece) <input type="number" id="pBrush" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Drill Bit (each) <input type="number" id="pDrillBit" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Hilty Bit (each) <input type="number" id="pHiltyBit" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                            <label class="flex justify-between items-center text-sm">Scaffolding (days) <input type="number" id="pScaffolding" class="ml-2 w-28 px-3 py-2 border border-blue-300 rounded-md"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card bg-blue-100 text-blue-900 p-6 rounded-lg shadow-lg col-span-full">
+                    <h3 class="text-xl font-semibold mb-4">Areas</h3>
+                    <div class="grid grid-cols-[2fr_1.3fr_0.9fr_1.1fr_0.9fr] gap-x-4 text-sm font-semibold text-blue-700 mb-2">
+                        <div>Area Name</div>
+                        <div>Work Type</div>
+                        <div class="text-right">SqFt</div>
+                        <div class="text-right">Area extra (Rs.)</div>
+                        <div>Actions</div>
+                    </div>
+                    <div id="areas" class="space-y-3 mb-4">
+                        </div>
+                    <button id="addAreaBtn" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2 px-4 rounded-md transition duration-200">+ Add Area</button>
+                    <div class="text-xs text-blue-700 mt-4">Inputs = blue cards | Outputs = sand cards</div>
+                </div>
+                <button id="resetAllDataBtn" class="w-full bg-red-700 hover:bg-red-800 text-white font-semibold py-3 px-6 rounded-md transition duration-200 mt-6 col-span-full">Reset All Data (Clears All Local Data)</button>
+            </div>
+        </section>
+
+        <section id="formula" class="tabpane">
+            <div class="flex justify-end space-x-2 mb-4">
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="formula" data-kind="png">Export PNG</button>
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="formula" data-kind="pdf">Export PDF</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+                <div class="card bg-blue-100 text-blue-900 p-6 rounded-lg shadow-lg">
+                    <h3 class="text-xl font-semibold mb-4">Labour by Work Type (Rs. per SqFt)</h3>
+                    <div class="overflow-x-auto scrollbox">
+                        <table class="w-full table-auto border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-blue-200">
+                                    <th class="border border-blue-300 p-2 text-left">Work Type</th>
+                                    <th class="border border-blue-300 p-2 text-right">Gypsum Labour</th>
+                                    <th class="border border-blue-300 p-2 text-right">Putty / Paint Labour</th>
+                                    <th class="border border-blue-300 p-2 text-right">Supervisor</th> </tr>
+                            </thead>
+                            <tbody id="labourBody">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card bg-blue-100 text-blue-900 p-6 rounded-lg shadow-lg">
+                    <h3 class="text-xl font-semibold mb-4">Formula Coefficients</h3>
+                    <div class="flex items-center space-x-3 mb-4">
+                        <label class="text-sm font-medium">Work Type
+                            <select id="coeffType" class="ml-2 bg-blue-200 text-blue-900 border border-blue-300 rounded-md p-2 focus:ring-blue-500 focus:border-blue-500"></select>
+                        </label>
+                    </div>
+                    <div id="coeffTableWrap" class="overflow-x-auto scrollbox h-[420px]">
+                        <table class="w-full table-auto border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-blue-200">
+                                    <th class="border border-blue-300 p-2 text-left">Item</th>
+                                    <th class="border border-blue-300 p-2 text-right">Coeff (per SqFt)</th>
+                                    <th class="border border-blue-300 p-2 text-right">Waste %</th>
+                                    <th class="border border-300 p-2 text-right">Rounding</th>
+                                    <th class="border border-300 p-2 text-right">Pack Size</th>
+                                </tr>
+                            </thead>
+                            <tbody id="coeffBody">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="results" class="tabpane">
+            <div class="flex justify-end space-x-2 mb-4">
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="results-costs" data-kind="png">Export Costs PNG</button>
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="results-costs" data-kind="pdf">Export Costs PDF</button>
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="results-pricing" data-kind="png">Export Pricing PNG</button>
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="results-pricing" data-kind="pdf">Export Pricing PDF</button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-6">
+                <div class="card bg-orange-100 text-orange-900 p-6 rounded-lg shadow-lg" id="results-costs">
+                    <h3 class="text-xl font-semibold mb-4">Cost Components by Area</h3>
+                    <div class="overflow-x-auto scrollbox">
+                        <table class="w-full table-auto border-collapse text-sm" id="areaCostTable">
+                            </table>
+                    </div>
+                </div>
+
+                <div class="card bg-orange-100 text-orange-900 p-6 rounded-lg shadow-lg" id="results-pricing">
+                    <h3 class="text-xl font-semibold mb-4">Pricing & Profit Summary</h3>
+                    <div class="overflow-x-auto scrollbox">
+                        <table class="w-full table-auto border-collapse text-sm" id="pricingTable">
+                            </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-2 mb-4 mt-6">
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="special-pricing" data-kind="png">Export Special Pricing PNG</button>
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="special-pricing" data-kind="pdf">Export Special Pricing PDF</button>
+            </div>
+
+            <div class="card bg-purple-100 text-purple-900 p-6 rounded-lg shadow-lg" id="special-pricing">
+                <h3 class="text-xl font-semibold mb-4">Special Pricing</h3>
+                <div class="overflow-x-auto scrollbox">
+                    <table class="w-full table-auto border-collapse text-sm" id="specialPricingTable">
+                        </table>
+                </div>
+            </div>
+
+        </section>
+
+        <section id="purchase" class="tabpane">
+            <div class="flex justify-end space-x-2 mb-4">
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="purchase" data-kind="png">Export PNG</button>
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="purchase" data-kind="pdf">Export PDF</button>
+            </div>
+
+            <div class="card bg-orange-100 text-orange-900 p-6 rounded-lg shadow-lg" id="purchaseWrap">
+                <h3 class="text-xl font-semibold mb-4">Material Purchase Summary</h3>
+                <div class="overflow-x-auto scrollbox">
+                    <table class="w-full table-auto border-collapse text-sm" id="purchaseTable">
+                        </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="payments" class="tabpane">
+            <div class="flex justify-end space-x-2 mb-4">
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="payments" data-kind="png">Export PNG</button>
+                <button class="btn bg-gray-700 hover:bg-gray-600 text-gray-200 font-semibold py-2 px-4 rounded-md transition duration-200" data-export="payments" data-kind="pdf">Export PDF</button>
+            </div>
+
+            <div class="card bg-teal-100 text-teal-900 p-6 rounded-lg shadow-lg" id="paymentsTrackerWrap">
+                <h3 class="text-xl font-semibold mb-4">Payments Tracker</h3>
+                <div class="overflow-x-auto scrollbox">
+                    <table class="w-full table-auto border-collapse text-sm" id="paymentsTable">
+                        </table>
+                </div>
+                <button id="recordPaymentBtn" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2 px-4 rounded-md transition duration-200 mt-4">Record Payment</button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-gray-800 p-3 text-gray-300 text-sm flex justify-end shadow-inner sticky bottom-0 z-10 border-t border-gray-700">
+        <div id="saveStatus">Autosave: ready</div>
+    </footer>
+
+    <template id="areaRowTemplate">
+        <div class="area-row grid grid-cols-[2fr_1.3fr_0.9fr_1.1fr_0.9fr] gap-x-4 items-center">
+            <input class="a-name px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500 bg-white text-blue-900" placeholder="Area name"/>
+            <select class="a-type px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500 bg-white text-blue-900">
+                <option value="Slab">Slab</option>
+                <option value="Height Roof">Height Roof</option>
+                <option value="Single Side">Single Side</option>
+                <option value="Double Side">Double Side</option>
+                <option value="Putty / Paint">Putty / Paint</option>
+            </select>
+            <input class="a-sqft px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:border-blue-500 bg-white text-blue-900 text-right" type="number" min="0" step="1" value="0"/>
+            <input class="a-extra px-3 py-2 border border-blue-300 rounded-md focus:ring-blue-500 focus:focus:border-blue-500 bg-white text-blue-900 text-right" type="number" min="0" step="1" value="0"/>
+            <button class="btn a-remove bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-md transition duration-200">Remove</button>
+        </div>
+    </template>
+
+    <div id="paymentModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close-btn" onclick="closeModal('paymentModal')">&times;</button>
+            <h2 class="text-xl font-semibold mb-4">Record New Payment</h2>
+            <div class="space-y-4">
+                <div>
+                    <label for="paymentItemSelect" class="block text-sm font-medium text-gray-300">What payment is this for?</label>
+                    <select id="paymentItemSelect" class="mt-1 block w-full bg-gray-700 text-gray-100 border border-gray-600 rounded-md p-2 focus:ring-teal-500 focus:border-teal-500">
+                        </select>
+                </div>
+                <div>
+                    <label for="paymentDescription" class="block text-sm font-medium text-gray-300">Description</label>
+                    <input type="text" id="paymentDescription" value="Payment" class="mt-1 block w-full bg-gray-700 text-gray-100 border border-gray-600 rounded-md p-2 focus:ring-teal-500 focus:border-teal-500">
+                </div>
+                <div>
+                    <label for="paymentAmount" class="block text-sm font-medium text-gray-300">Amount (Rs.)</label>
+                    <input type="number" id="paymentAmount" step="0.01" class="mt-1 block w-full bg-gray-700 text-gray-100 border border-gray-600 rounded-md p-2 focus:ring-teal-500 focus:border-teal-500 text-right">
+                </div>
+                <div>
+                    <label for="paymentDate" class="block text-sm font-medium text-gray-300">Date</label>
+                    <input type="date" id="paymentDate" class="mt-1 block w-full bg-gray-700 text-gray-100 border border-gray-600 rounded-md p-2 focus:ring-teal-500 focus:border-teal-500">
+                </div>
+                <button id="savePaymentBtn" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2 px-4 rounded-md transition duration-200">Save Payment</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="historyModal" class="modal-overlay">
+        <div class="modal-content">
+            <button class="modal-close-btn" onclick="closeModal('historyModal')">&times;</button>
+            <h2 class="text-xl font-semibold mb-4">Payment History for: <span id="historyItemName" class="text-teal-400"></span></h2>
+            <div class="overflow-x-auto scrollbox">
+                <table class="w-full table-auto border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-gray-700">
+                            <th class="py-2 px-3 border border-gray-600 text-left">Date</th>
+                            <th class="py-2 px-3 border border-gray-600 text-left">Description</th>
+                            <th class="py-2 px-3 border border-gray-600 text-right">Amount (Rs.)</th>
+                            <th class="py-2 px-3 border border-600 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="paymentHistoryBody">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <script>
+        // MGC Pricing - Modern Rebuild (LocalStorage Integrated)
+
+        // Data Model --------------------------------------------------------------
+        const STORAGE_KEY = 'mgc_pricing_v21_new_ui'; // Updated storage key for localStorage
+
+        // App State
+        const app = {
+            activeProjectId: null, // Stores the ID of the currently active project
+            projectsData: {},      // Stores project data indexed by their generated ID
+        };
+
+        // Default values for a new project
+        const DEFAULT_PROJECT_TEMPLATE = {
+            name: 'New Project',
+            expenses: { daily: 2500, transport: 5000, otherLump: 25000, teams: 1, userDefinedDays: 0, userDefinedTrips: 0 },
+            // Set lQty to 0 for new projects
+            supplies: { lQty: 0, rollerQty: 0, brushQty: 0, drillBitQty: 0, hiltyBitQty: 0, scaffoldingDays: 0 },
+            prices: {
+                board: 2700, gi: 265, gscrew: 1600, rivet: 1750, hilty: 3.65, plug: 1,
+                putty: 665, filler: 7500, primer: 0, paint: 22000, gypsumGum: 3700,
+                lchan: 150, roller: 1100, brush: 600,
+                drillBit: 500, hiltyBit: 750, scaffolding: 1000
+            },
+            areas: [{ name: 'Area 1', type: 'Slab', sqft: 1000, sellPerSqft: 460, margin: 20, extra: 0, specialSqft: null }],
+            labour: {
+                'Slab': { gyps: 120, putty: 60, supervisor: 40 },
+                'Height Roof': { gyps: 130, putty: 40, supervisor: 45 },
+                'Single Side': { gyps: 120, putty: 40, supervisor: 40 },
+                'Double Side': { gyps: 180, putty: 40, supervisor: 60 },
+                'Putty / Paint': { gyps: 10, putty: 30, supervisor: 18 },
+            },
+            coeff: {
+                'Slab': {
+                    'Gypsum Board (each)': { coeff: 0.03125, waste: 5, round: 'pack', pack: 2 },
+                    'GI Channel (piece)': { coeff: 0.25, waste: 5, round: 'pack', pack: 20 },
+                    'Putty Pack': { coeff: 0.0125, waste: 1, round: 'pack', pack: 1 },
+                    'Wall Filler (20L)': { coeff: 0.0004, waste: 0, round: 'up', pack: 1 },
+                    'Gypsum Screws (1000 pcs)': { coeff: 0.001, waste: 0, round: 'up', pack: 1 },
+                    'Hilty Screw (piece)': { coeff: 0.25, waste: 0, round: 'pack', pack: 50 },
+                    'Wall Plug (piece)': { coeff: 0.25, waste: 0, round: 'pack', pack: 50 },
+                    'Rivet Screws (boxes)': { coeff: 0.001, waste: 0, round: 'pack', pack: 1 },
+                    'Primer (20L)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Finish Paint (20L)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Drill Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Hilty Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Scaffolding (days)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Gypsum Gum': { coeff: 0.0002419355, waste: 0, round: 'pack', pack: 1 }, // Updated
+                },
+                'Height Roof': {
+                    'Gypsum Board (each)': { coeff: 0.03125, waste: 5, round: 'pack', pack: 2 },
+                    'GI Channel (piece)': { coeff: 0.375, waste: 5, round: 'pack', pack: 20 },
+                    'Putty Pack': { coeff: 0.0125, waste: 1, round: 'pack', pack: 1 },
+                    'Wall Filler (20L)': { coeff: 0.0004, waste: 0, round: 'up', pack: 1 },
+                    'Gypsum Screws (1000 pcs)': { coeff: 0.001, waste: 0, round: 'up', pack: 1 },
+                    'Hilty Screw (piece)': { coeff: 0.375, waste: 0, round: 'pack', pack: 50 },
+                    'Wall Plug (piece)': { coeff: 0.375, waste: 0, round: 'pack', pack: 50 },
+                    'Rivet Screws (boxes)': { coeff: 0.002, waste: 0, round: 'pack', pack: 1 },
+                    'Primer (20L)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Finish Paint (20L)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Drill Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Hilty Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Scaffolding (days)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Gypsum Gum': { coeff: 0.0002419355, waste: 0, round: 'pack', pack: 1 }, // Updated
+                },
+                'Single Side': {
+                    'Gypsum Board (each)': { coeff: 0.03125, waste: 5, round: 'pack', pack: 2 },
+                    'GI Channel (piece)': { coeff: 0.21875, waste: 5, round: 'pack', pack: 20 },
+                    'Putty Pack': { coeff: 0.0125, waste: 1, round: 'pack', pack: 1 },
+                    'Wall Filler (20L)': { coeff: 0.0004, waste: 0, round: 'up', pack: 1 },
+                    'Gypsum Screws (1000 pcs)': { coeff: 0.001, waste: 0, round: 'up', pack: 1 },
+                    'Hilty Screw (piece)': { coeff: 0.25, waste: 0, round: 'pack', pack: 50 },
+                    'Wall Plug (piece)': { coeff: 0.25, waste: 0, round: 'pack', pack: 50 },
+                    'Rivet Screws (boxes)': { coeff: 0.0007, waste: 0, round: 'pack', pack: 1 },
+                    'Primer (20L)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Finish Paint (20L)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Drill Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Hilty Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Scaffolding (days)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Gypsum Gum': { coeff: 0.0002419355, waste: 0, round: 'pack', pack: 1 }, // Updated
+                },
+                'Double Side': {
+                    'Gypsum Board (each)': { coeff: 0.0625, waste: 5, round: 'pack', pack: 2 },
+                    'GI Channel (piece)': { coeff: 0.21875, waste: 5, round: 'pack', pack: 20 },
+                    'Putty Pack': { coeff: 0.025, waste: 1, round: 'pack', pack: 1 },
+                    'Wall Filler (20L)': { coeff: 0.0008, waste: 0, round: 'up', pack: 1 },
+                    'Gypsum Screws (1000 pcs)': { coeff: 0.002, waste: 0, round: 'up', pack: 1 },
+                    'Hilty Screw (piece)': { coeff: 0.35, waste: 0, round: 'pack', pack: 50 },
+                    'Wall Plug (piece)': { coeff: 0.35, waste: 0, round: 'pack', pack: 50 },
+                    'Rivet Screws (boxes)': { coeff: 0.00105, waste: 0, round: 'pack', pack: 1 },
+                    'Primer (20L)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Finish Paint (20L)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Drill Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Hilty Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Scaffolding (days)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Gypsum Gum': { coeff: (0.0002419355 * 2), waste: 0, round: 'pack', pack: 1 }, // Updated (doubled)
+                },
+                'Putty / Paint': {
+                    'Gypsum Board (each)': { coeff: 0, waste: 5, round: 'pack', pack: 0 },
+                    'GI Channel (piece)': { coeff: 0, waste: 5, round: 'pack', pack: 0 },
+                    'Putty Pack': { coeff: 0.0125, waste: 1, round: 'pack', pack: 1 },
+                    'Wall Filler (20L)': { coeff: 0.0004, waste: 0, round: 'up', pack: 1 },
+                    'Gypsum Screws (1000 pcs)': { coeff: 0, waste: 0, round: 'up', pack: 0 },
+                    'Hilty Screw (piece)': { coeff: 0, waste: 0, round: 'pack', pack: 0 },
+                    'Wall Plug (piece)': { coeff: 0, waste: 0, round: 'pack', pack: 0 },
+                    'Rivet Screws (boxes)': { coeff: 0, waste: 0, round: 'pack', pack: 0 },
+                    'Primer (20L)': { coeff: 0.0004, waste: 0, round: 'up', pack: 1 }, 
+                    'Finish Paint (20L)': { coeff: 0.0008, waste: 0, round: 'up', pack: 1 }, 
+                    'Drill Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Hilty Bit (each)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Scaffolding (days)': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                    'Gypsum Gum': { coeff: 0, waste: 0, round: 'none', pack: 0 },
+                }
+            },
+            payments: {}
+        };
+
+        // Utilities ----------------------------------------------------------------
+        const $ = sel => document.querySelector(sel);
+        const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+        /**
+         * Saves the current app data to localStorage.
+         * @param {boolean} debounce - If true, saves after a short delay; otherwise, saves immediately.
+         */
+        function saveAppDataToLocalStorage(debounce = true) {
+            const el = $('#saveStatus');
+            if (debounce) {
+                clearTimeout(saveAppDataToLocalStorage._t);
+                el.textContent = 'Autosave: typing…';
+                saveAppDataToLocalStorage._t = setTimeout(() => {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(app));
+                    el.textContent = 'Autosave: saved';
+                    console.log('App data saved to localStorage.');
+                }, 600);
+            } else {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(app));
+                el.textContent = 'Autosave: saved';
+                console.log('App data saved to localStorage (immediate).');
+            }
+        }
+
+        /**
+         * Loads all user-specific projects from localStorage.
+         */
+        function loadAppDataFromLocalStorage() {
+            const storedData = localStorage.getItem(STORAGE_KEY);
+            if (storedData) {
+                Object.assign(app, JSON.parse(storedData));
+            }
+
+            // If no projects, create a default one
+            if (Object.keys(app.projectsData).length === 0) {
+                console.log('No projects found. Creating default project.');
+                const newProjectId = `project_${Date.now()}`;
+                app.projectsData[newProjectId] = structuredClone(DEFAULT_PROJECT_TEMPLATE);
+                app.activeProjectId = newProjectId;
+                saveAppDataToLocalStorage(false); // Save new default project immediately
+            } else if (!app.activeProjectId || !app.projectsData[app.activeProjectId]) {
+                // If active project is not set or no longer exists, set the first one as active
+                app.activeProjectId = Object.keys(app.projectsData)[0];
+            }
+            console.log('App data loaded from localStorage.');
+        }
+
+        /**
+         * Resets all application data by clearing data in localStorage.
+         * Prompts the user for confirmation.
+         */
+        function resetApp() {
+            if (confirm('Are you sure you want to reset all your data? This will delete all your projects from local storage and cannot be undone.')) {
+                localStorage.removeItem(STORAGE_KEY);
+                app.projectsData = {};
+                app.activeProjectId = null;
+                renderAll(); // Will re-create default project
+                alert('All your data has been reset to defaults.');
+            }
+        }
+
+        /**
+         * Formats a number to a fixed number of decimal places.
+         * @param {number} v - The number to format.
+         * @param {number} d = 2 - The number of decimal places.
+         * @returns {string} Formatted number or empty string if not finite.
+         */
+        const formatNum = (v, d = 2) => Number.isFinite(v) ? v.toFixed(d) : '';
+
+        /**
+         * Formats a number as a US currency string (with comma separator for thousands), rounded to the nearest integer.
+         * @param {number} v - The number to format.
+         * @returns {string} Formatted US currency string or empty string if not finite.
+         */
+        const formatCurrency = (v) => Number.isFinite(v) ? Math.round(v).toLocaleString('en-US') : '';
+
+        /**
+         * Rounds a quantity up to the nearest pack size.
+         * @param {number} qty - The quantity.
+         * @param {number} pack - The pack size.
+         * @returns {number} The rounded quantity.
+         */
+        const ceilToPack = (qty, pack) => {
+            if (!pack || pack <= 0) return Math.ceil(qty);
+            return Math.ceil(qty / pack) * pack;
+        };
+
+        // Constants for material items and their corresponding price keys
+        const MATERIAL_ITEMS = [
+            'Gypsum Board (each)', 'GI Channel (piece)', 'Putty Pack', 'Wall Filler (20L)',
+            'Gypsum Screws (1000 pcs)', 'Hilty Screw (piece)', 'Wall Plug (piece)',
+            'Rivet Screws (boxes)', 'Primer (20L)', 'Finish Paint (20L)', 'Gypsum Gum',
+            'L Channel (unit)', 'Roller / Consumables (piece)', 'Paint Brush (piece)',
+            'Drill Bit (each)', 'Hilty Bit (each)', 'Scaffolding (days)'
+        ];
+
+        const ITEM_KEYS = {
+            'Gypsum Board (each)': 'board', 'GI Channel (piece)': 'gi', 'Putty Pack': 'putty', 'Wall Filler (20L)': 'filler',
+            'Gypsum Screws (1000 pcs)': 'gscrew', 'Hilty Screw (piece)': 'hilty', 'Wall Plug (piece)': 'plug',
+            'Rivet Screws (boxes)': 'rivet', 'Primer (20L)': 'primer', 'Finish Paint (20L)': 'paint', 'Gypsum Gum': 'gypsumGum',
+            'L Channel (unit)': 'lchan', 'Roller / Consumables (piece)': 'roller', 'Paint Brush (piece)': 'brush',
+            'Drill Bit (each)': 'drillBit', 'Hilty Bit (each)': 'hiltyBit', 'Scaffolding (days)': 'scaffolding'
+        };
+
+        const PROJECT_SUPPLY_ITEMS_LIST = [
+            'L Channel (unit)', 'Roller / Consumables (piece)', 'Paint Brush (piece)',
+            'Drill Bit (each)', 'Hilty Bit (each)', 'Scaffolding (days)'
+        ];
+
+        // Mapping from display name to the actual quantity key in project.supplies
+        const SUPPLY_QTY_KEYS_MAP = {
+            'L Channel (unit)': 'lQty',
+            'Roller / Consumables (piece)': 'rollerQty',
+            'Paint Brush (piece)': 'brushQty',
+            'Drill Bit (each)': 'drillBitQty',
+            'Hilty Bit (each)': 'hiltyBitQty',
+            'Scaffolding (days)': 'scaffoldingDays'
+        };
+
+        // App UI Initialization ----------------------------------------------------
+
+        /**
+         * Manages the project selection dropdown and project management buttons.
+         */
+        function initProjectsUI() {
+            const sel = $('#projectSelect');
+            sel.innerHTML = ''; // Clear existing options
+
+            const projectIds = Object.keys(app.projectsData);
+            if (projectIds.length === 0) {
+                // If no projects, ensure default is created by loadAppDataFromLocalStorage
+                sel.disabled = true;
+                $('#renameProjectBtn').disabled = true;
+                $('#deleteProjectBtn').disabled = true;
+                return;
+            } else {
+                sel.disabled = false;
+                $('#renameProjectBtn').disabled = false;
+                $('#deleteProjectBtn').disabled = false;
+            }
+
+            projectIds.forEach((id) => {
+                const p = app.projectsData[id];
+                const opt = document.createElement('option');
+                opt.value = id;
+                opt.textContent = p.name;
+                sel.appendChild(opt);
+            });
+
+            sel.value = app.activeProjectId; // Set active project
+            sel.onchange = () => {
+                app.activeProjectId = sel.value; // Update active project ID
+                saveAppDataToLocalStorage(); // Save changes
+                renderAll(); // Re-render the UI
+            };
+
+            $('#newProjectBtn').onclick = () => {
+                const name = prompt('Enter new project name:', 'My Project');
+                if (!name) return; // User cancelled
+
+                const newProjectId = `project_${Date.now()}`;
+                app.projectsData[newProjectId] = {
+                    ...structuredClone(DEFAULT_PROJECT_TEMPLATE),
+                    name: name,
+                };
+                app.activeProjectId = newProjectId; // Set as active
+                console.log(`New project created with ID: ${newProjectId}`);
+                saveAppDataToLocalStorage(false); // Save immediately
+                renderAll();
+            };
+
+            $('#renameProjectBtn').onclick = () => {
+                if (!app.activeProjectId) return;
+                const currentProject = app.projectsData[app.activeProjectId];
+                const newName = prompt('Rename project:', currentProject.name);
+                if (!newName || newName === currentProject.name) return;
+
+                currentProject.name = newName;
+                saveAppDataToLocalStorage(false); // Save immediately
+                renderAll(); // Re-render to update dropdown text
+            };
+
+            $('#deleteProjectBtn').onclick = () => {
+                if (!app.activeProjectId) return;
+                const projectName = app.projectsData[app.activeProjectId]?.name || 'this project';
+                if (!confirm(`Are you sure you want to delete "${projectName}"? This action cannot be undone.`)) return;
+
+                delete app.projectsData[app.activeProjectId];
+                app.activeProjectId = null; // Clear active project
+
+                if (Object.keys(app.projectsData).length > 0) {
+                    app.activeProjectId = Object.keys(app.projectsData)[0]; // Set first remaining project as active
+                }
+                saveAppDataToLocalStorage(false); // Save immediately
+                renderAll();
+            };
+        }
+
+        /**
+         * Binds input fields in the "Inputs" tab to the current project data.
+         */
+        function bindInputs() {
+            const p = app.projectsData[app.activeProjectId];
+            if (!p) return; // No active project data
+
+            const calculations = calcProject(p);
+            const calculatedMetrics = calculations.metrics;
+
+            const expenseMap = {
+                inDaily: 'daily', inTransport: 'transport', inOtherLump: 'otherLump', inTeams: 'teams'
+            };
+            Object.entries(expenseMap).forEach(([id, key]) => {
+                const inputEl = $('#' + id);
+                inputEl.value = p.expenses[key] || '';
+                inputEl.oninput = () => {
+                    p.expenses[key] = +inputEl.value || 0;
+                    if (key === 'teams' && p.expenses[key] < 1) p.expenses[key] = 1;
+                    saveAppDataToLocalStorage();
+                    renderResults();
+                    bindInputs();
+                };
+            });
+
+            const inProjectDaysEl = $('#inProjectDays');
+            inProjectDaysEl.value = (p.expenses.userDefinedDays > 0) ? p.expenses.userDefinedDays : calculatedMetrics.calculatedDays;
+            $('#labelDays').childNodes[0].nodeValue = `Project Days (Default: ${formatNum(calculatedMetrics.calculatedDays, 0)} days)`;
+            inProjectDaysEl.oninput = () => {
+                p.expenses.userDefinedDays = inProjectDaysEl.value === '' ? 0 : +inProjectDaysEl.value || 0;
+                saveAppDataToLocalStorage();
+                renderResults();
+                bindInputs();
+            };
+
+            const inTransportTripsEl = $('#inTransportTrips');
+            inTransportTripsEl.value = (p.expenses.userDefinedTrips > 0) ? p.expenses.userDefinedTrips : calculatedMetrics.calculatedTrips;
+            $('#labelTrips').childNodes[0].nodeValue = `Transport Trips (Default: ${formatNum(calculatedMetrics.calculatedTrips, 0)} trips)`;
+            inTransportTripsEl.oninput = () => {
+                p.expenses.userDefinedTrips = inTransportTripsEl.value === '' ? 0 : +inTransportTripsEl.value || 0;
+                saveAppDataToLocalStorage();
+                renderResults();
+                bindInputs();
+            };
+
+            const supplyQtyMap = {
+                inLQty: 'lQty', inRollerQty: 'rollerQty', inBrushQty: 'brushQty',
+                inDrillBitQty: 'drillBitQty', inHiltyBitQty: 'hiltyBitQty', inScaffoldingDays: 'scaffoldingDays'
+            };
+            Object.entries(supplyQtyMap).forEach(([id, key]) => {
+                const inputEl = $('#' + id);
+                inputEl.value = p.supplies[key] || '';
+                inputEl.oninput = () => {
+                    p.supplies[key] = +inputEl.value || 0;
+                    saveAppDataToLocalStorage();
+                    renderResults();
+                };
+            });
+
+            const priceMap = {
+                pBoard: 'board', pGI: 'gi', pGScrew: 'gscrew', pRivet: 'rivet', pHilty: 'hilty', pPlug: 'plug',
+                pPutty: 'putty', pFiller: 'filler', pPrimer: 'primer', pPaint: 'paint', pGypsumGum: 'gypsumGum',
+                pLchan: 'lchan', pRoller: 'roller', pBrush: 'brush',
+                pDrillBit: 'drillBit', pHiltyBit: 'hiltyBit', pScaffolding: 'scaffolding'
+            };
+            Object.entries(priceMap).forEach(([id, key]) => {
+                const inputEl = $('#' + id);
+                inputEl.value = p.prices[key] || '';
+                inputEl.oninput = () => {
+                    p.prices[key] = +inputEl.value || 0;
+                    saveAppDataToLocalStorage();
+                    renderResults();
+                };
+            });
+        }
+
+        /**
+         * Renders and manages the dynamic "Areas" section.
+         */
+        function renderAreas() {
+            const p = app.projectsData[app.activeProjectId];
+            if (!p) return;
+
+            const container = $('#areas');
+            container.innerHTML = '';
+
+            p.areas.forEach((area, index) => {
+                const row = document.importNode($('#areaRowTemplate').content, true);
+                const nameInput = row.querySelector('.a-name');
+                const typeSelect = row.querySelector('.a-type');
+                const sqftInput = row.querySelector('.a-sqft');
+                const extraInput = row.querySelector('.a-extra');
+                const removeBtn = row.querySelector('.a-remove');
+
+                nameInput.value = area.name || '';
+                typeSelect.value = area.type;
+                sqftInput.value = area.sqft;
+                extraInput.value = area.extra;
+
+                const updateArea = () => {
+                    area.name = nameInput.value.trim();
+                    area.type = typeSelect.value;
+                    area.sqft = +sqftInput.value || 0;
+                    area.extra = +extraInput.value || 0;
+                    saveAppDataToLocalStorage();
+                    renderResults();
+                    bindInputs();
+                };
+
+                typeSelect.onchange = updateArea;
+                nameInput.onchange = updateArea;
+                sqftInput.onchange = updateArea;
+                extraInput.onchange = updateArea;
+
+                nameInput.oninput = () => saveAppDataToLocalStorage();
+                sqftInput.oninput = () => saveAppDataToLocalStorage();
+                extraInput.oninput = () => saveAppDataToLocalStorage();
+
+                removeBtn.onclick = () => {
+                    p.areas.splice(index, 1);
+                    saveAppDataToLocalStorage(false);
+                    renderAll();
+                };
+                container.appendChild(row);
+            });
+
+            $('#addAreaBtn').onclick = () => {
+                p.areas.push({ name: `Area ${p.areas.length + 1}`, type: 'Slab', sqft: 0, sellPerSqft: 0, margin: 0, extra: 0, specialSqft: null });
+                saveAppDataToLocalStorage(false);
+                renderAll();
+            };
+        }
+
+        // Formula UI ---------------------------------------------------------------
+
+        /**
+         * Renders the Labour by Work Type table in the "Formula Setup" tab.
+         */
+        function renderLabour() {
+            const p = app.projectsData[app.activeProjectId];
+            if (!p) return;
+
+            const body = $('#labourBody');
+            body.innerHTML = '';
+
+            Object.keys(p.labour).filter(key => typeof p.labour[key] === 'object').forEach(type => {
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-blue-200 last:border-b-0';
+                tr.innerHTML = `<td class="border border-blue-200 p-2 text-left">${type}</td>
+                            <td class="border border-blue-200 p-2"><input type="number" step="1" value="${p.labour[type].gyps}" class="w-full bg-blue-50 text-blue-900 border border-blue-200 rounded-md p-1 focus:ring-blue-500 focus:border-blue-500 text-right"></td>
+                            <td class="border border-blue-200 p-2"><input type="number" step="1" value="${p.labour[type].putty}" class="w-full bg-blue-50 text-blue-900 border border-blue-200 rounded-md p-1 focus:ring-blue-500 focus:border-blue-500 text-right"></td>
+                            <td class="border border-blue-200 p-2"><input type="number" step="1" value="${p.labour[type].supervisor}" class="w-full bg-blue-50 text-blue-900 border border-blue-200 rounded-md p-1 focus:ring-blue-500 focus:border-blue-500 text-right"></td>`;
+
+                const [gyEl, puEl, supEl] = tr.querySelectorAll('input');
+                
+                const save = () => {
+                    p.labour[type].gyps = +gyEl.value || 0;
+                    p.labour[type].putty = +puEl.value || 0;
+                    p.labour[type].supervisor = +supEl.value || 0;
+                    saveAppDataToLocalStorage();
+                    renderResults();
+                    renderPayments();
+                };
+
+                gyEl.onchange = save;
+                puEl.onchange = save;
+                supEl.onchange = save;
+
+                gyEl.oninput = () => saveAppDataToLocalStorage();
+                puEl.oninput = () => saveAppDataToLocalStorage();
+                supEl.oninput = () => saveAppDataToLocalStorage();
+
+                body.appendChild(tr);
+            });
+        }
+
+        /**
+         * Renders the Formula Coefficients table and handles its interaction.
+         */
+        function renderCoeff() {
+            const p = app.projectsData[app.activeProjectId];
+            if (!p) return;
+
+            const sel = $('#coeffType');
+            sel.innerHTML = '';
+
+            Object.keys(p.coeff).forEach(k => {
+                const opt = document.createElement('option');
+                opt.value = k;
+                opt.textContent = k;
+                sel.appendChild(opt);
+            });
+            sel.value = sel.value || 'Slab';
+
+            const fillTable = () => {
+                const type = sel.value;
+                const items = p.coeff[type];
+                const body = $('#coeffBody');
+                body.innerHTML = '';
+
+                MATERIAL_ITEMS.forEach(item => {
+                    // Only render coeff-based items here. Project supplies are not defined by coeffs.
+                    if (!PROJECT_SUPPLY_ITEMS_LIST.includes(item)) {
+                        const c = items[item] || { coeff: 0, waste: 0, round: 'none', pack: 0 };
+                        const row = document.createElement('tr');
+                        row.className = 'border-b border-blue-200 last:border-b-0';
+                        row.innerHTML = `<td class="border border-blue-200 p-2 text-left">${item}</td>
+                                    <td class="border border-blue-200 p-2"><input type="number" step="0.0001" value="${c.coeff}" class="w-full bg-blue-50 text-blue-900 border border-blue-200 rounded-md p-1 focus:ring-blue-500 focus:border-blue-500 text-right"></td>
+                                    <td class="border border-blue-200 p-2"><input type="number" step="0.01" value="${c.waste}" class="w-full bg-blue-50 text-blue-900 border border-blue-200 rounded-md p-1 focus:ring-blue-500 focus:border-blue-500 text-right"></td>
+                                    <td class="border border-blue-200 p-2">
+                                        <select class="w-full bg-blue-50 text-blue-900 border border-blue-200 rounded-md p-1 focus:ring-blue-500 focus:border-blue-500">
+                                            <option value="none"${c.round === 'none' ? ' selected' : ''}>None</option>
+                                            <option value="up"${c.round === 'up' ? ' selected' : ''}>Round up</option>
+                                            <option value="pack"${c.round === 'pack' ? ' selected' : ''}>Round upto pack</option>
+                                        </select>
+                                    </td>
+                                    <td class="border border-blue-200 p-2"><input type="number" step="1" value="${c.pack}" class="w-full bg-blue-50 text-blue-900 border border-blue-200 rounded-md p-1 focus:ring-blue-500 focus:border-blue-500 text-right"></td>`;
+
+                        const [coeffEl, wasteEl, roundEl, packEl] = [
+                            row.children[1].querySelector('input'),
+                            row.children[2].querySelector('input'),
+                            row.children[3].querySelector('select'),
+                            row.children[4].querySelector('input')
+                        ];
+
+                        const save = () => {
+                            items[item] = {
+                                coeff: +coeffEl.value || 0,
+                                waste: +wasteEl.value || 0,
+                                round: roundEl.value,
+                                pack: +packEl.value || 0
+                            };
+                            saveAppDataToLocalStorage();
+                            renderResults();
+                            renderPayments();
+                        };
+
+                        [coeffEl, wasteEl, roundEl, packEl].forEach(el => el.onchange = save);
+                        [coeffEl, wasteEl, packEl].forEach(el => el.oninput = () => saveAppDataToLocalStorage());
+
+                        body.appendChild(row);
+                    }
+                });
+            };
+
+            fillTable();
+            sel.onchange = fillTable;
+        }
+
+        // Calculations ------------------------------------------------------------
+
+        /**
+         * Calculates the number of days for a given total square footage for ONE team,
+         * based on the provided specific (SqFt, Days) points using linear interpolation.
+         *
+         * @param {number} totalSqft - The total square footage of the project.
+         * @returns {number} The calculated number of days for one team.
+         */
+        function calculateDaysForOneTeam(totalSqft) {
+            if (totalSqft <= 0) return 0;
+
+            const points = [
+                { sqft: 0, days: 0 },
+                { sqft: 1000, days: 8 },
+                { sqft: 1500, days: 12 },
+                { sqft: 2500, days: 18 },
+                { sqft: 5000, days: 25 }
+            ];
+
+            for (let i = 0; i < points.length - 1; i++) {
+                const p1 = points[i];
+                const p2 = points[i + 1];
+
+                if (totalSqft >= p1.sqft && totalSqft <= p2.sqft) {
+                    const slope = (p2.days - p1.days) / (p2.sqft - p1.sqft);
+                    return p1.days + (totalSqft - p1.sqft) * slope;
+                }
+            }
+
+            const lastP = points[points.length - 1];
+            const secondLastP = points[points.length - 2];
+            const slope = (lastP.days - secondLastP.days) / (lastP.sqft - secondLastP.sqft);
+            return lastP.days + (totalSqft - lastP.sqft) * slope;
+        }
+
+
+        /**
+         * Performs all project cost and pricing calculations based on the current project data.
+         * @param {object} project - The current project data object.
+         * @returns {object} An object containing calculated area costs, totals, purchase summary, and metrics.
+         */
+        function calcProject(project) {
+            const out = { areaCost: [], areaTotals: [], purchase: {}, metrics: {}, totalCostsSummary: {} };
+            let totalSqft = 0;
+            let boardCounts = [];
+            const itemRawQuantitiesByArea = new Map(); // For coeff-based items only
+
+            project.areas.forEach((area, i) => {
+                totalSqft += area.sqft;
+                const coeffs = project.coeff[area.type];
+                const areaItemsRaw = {};
+
+                MATERIAL_ITEMS.forEach(item => {
+                    // For project-wide supplies, their raw quantity per area is 0 for coeff-based calculations.
+                    // Their total quantity is taken from the 'supplies' input and cost is allocated later.
+                    if (PROJECT_SUPPLY_ITEMS_LIST.includes(item)) {
+                        areaItemsRaw[item] = 0;
+                        // No need to add to itemRawQuantitiesByArea for allocation based on areaRawQty,
+                        // as they are allocated by gypsum board weightage later.
+                        return;
+                    }
+
+                    const c = coeffs[item] || { coeff: 0, waste: 0, round: 'none', pack: 0 };
+                    let rawQty = area.sqft * c.coeff;
+                    areaItemsRaw[item] = rawQty;
+
+                    if (!itemRawQuantitiesByArea.has(item)) {
+                        itemRawQuantitiesByArea.set(item, new Map());
+                    }
+                    itemRawQuantitiesByArea.get(item).set(i, rawQty);
+
+                    out.purchase[item] = (out.purchase[item] || 0) + rawQty; // Aggregates raw quantities for coeff-based items
+                });
+
+                const labourGy = project.labour[area.type]?.gyps || 0;
+                const labourPu = project.labour[area.type]?.putty || 0;
+                const supervisorComm = project.labour[area.type]?.supervisor || 0;
+
+                const components = {
+                    'Gypsum Labour': labourGy * area.sqft,
+                    'Putty / Paint Labour': labourPu * area.sqft,
+                    'Supervisor Commission': supervisorComm * area.sqft,
+                    'Area Specific Extra': area.extra || 0,
+                };
+                out.areaCost.push({ name: area.name, type: area.type, sqft: area.sqft, components, areaItemsRaw });
+                
+                boardCounts[i] = areaItemsRaw['Gypsum Board (each)'] || 0; // Capture gypsum board count for weightage
+            });
+
+            const prices = project.prices;
+
+            // Calculate final quantities for ALL MATERIAL_ITEMS (coeff-based and project supplies)
+            MATERIAL_ITEMS.forEach(item => {
+                const itemKeyForPrice = ITEM_KEYS[item];
+                let finalQty;
+
+                if (PROJECT_SUPPLY_ITEMS_LIST.includes(item)) {
+                    // For project supplies, quantity comes directly from user input using the new map
+                    const qtyKeyForSupply = SUPPLY_QTY_KEYS_MAP[item];
+                    finalQty = project.supplies[qtyKeyForSupply] || 0;
+                } else {
+                    // For coeff-based items, aggregate raw quantities, apply waste/rounding
+                    const totalRawQty = out.purchase[item] || 0;
+                    // Find the coefficients for this item from *any* work type, as coefficients for a material
+                    // might be defined in one type but not others, but the rounding/waste logic should be consistent.
+                    const coeffsForAnyType = Object.values(project.coeff).find(typeCoeffs => typeCoeffs[item])?.[item];
+                    const c = coeffsForAnyType || { coeff: 0, waste: 0, round: 'none', pack: 0 };
+
+                    finalQty = totalRawQty * (1 + (c.waste || 0) / 100);
+                    if (c.round === 'up') finalQty = Math.ceil(finalQty);
+                    if (c.round === 'pack') finalQty = ceilToPack(finalQty, c.pack || 1);
+                }
+                out.purchase[item] = finalQty; // This is the total project quantity (after waste/rounding or direct input).
+                out.totalCostsSummary[item] = finalQty * (prices[itemKeyForPrice] || 0); // Total cost for all materials.
+            });
+
+            // Calculate individual project supply costs (total for project) - this also uses the new map
+            const individualProjectSupplyCosts = {};
+            for (const item of PROJECT_SUPPLY_ITEMS_LIST) {
+                const itemKeyForPrice = ITEM_KEYS[item];
+                const qtyKeyForSupply = SUPPLY_QTY_KEYS_MAP[item];
+                const qty = project.supplies[qtyKeyForSupply] || 0;
+                const price = project.prices[itemKeyForPrice] || 0;
+                individualProjectSupplyCosts[item] = qty * price;
+                // out.totalCostsSummary[item] for these is already set in the above loop, so no need to repeat.
+            }
+
+            // Recalculate Project Days & Trips
+            let calculatedTrips;
+            if (totalSqft <= 1000) calculatedTrips = 1;
+            else if (totalSqft <= 2000) calculatedTrips = 2;
+            else if (totalSqft <= 3000) calculatedTrips = 3;
+            else if (totalSqft <= 4000) calculatedTrips = 4;
+            else if (totalSqft <= 5000) calculatedTrips = 5;
+            else if (totalSqft <= 10000) calculatedTrips = 10;
+            else calculatedTrips = 10;
+
+            const effectiveTrips = (project.expenses.userDefinedTrips > 0) ? project.expenses.userDefinedTrips : calculatedTrips;
+
+            let daysForOneTeam = calculateDaysForOneTeam(totalSqft);
+            let calculatedDays = daysForOneTeam / Math.max(1, project.expenses.teams);
+            calculatedDays = Math.max(1, Math.ceil(calculatedDays));
+
+            const effectiveDays = (project.expenses.userDefinedDays > 0) ? project.expenses.userDefinedDays : calculatedDays;
+
+            const totalTransport = effectiveTrips * project.expenses.transport;
+            const totalDaily = effectiveDays * project.expenses.daily;
+            const totalOther = project.expenses.otherLump;
+
+            out.totalCostsSummary['Alloc Transport'] = totalTransport;
+            out.totalCostsSummary['Alloc Daily'] = totalDaily;
+            out.totalCostsSummary['Alloc Other Costs'] = totalOther;
+            out.totalCostsSummary['Area Specific Extra'] = project.areas.reduce((sum, area) => sum + (area.extra || 0), 0); // Added for payments tracker
+
+            let totalGypsumLabour = 0;
+            let totalPuttyPaintLabour = 0;
+            let totalSupervisorCommission = 0;
+
+            project.areas.forEach(area => {
+                const labourRates = project.labour[area.type];
+                totalGypsumLabour += (labourRates?.gyps || 0) * area.sqft;
+                totalPuttyPaintLabour += (labourRates?.putty || 0) * area.sqft;
+                totalSupervisorCommission += (labourRates?.supervisor || 0) * area.sqft;
+            });
+
+            out.totalCostsSummary['Gypsum Labour'] = totalGypsumLabour;
+            out.totalCostsSummary['Putty / Paint Labour'] = totalPuttyPaintLabour;
+            out.totalCostsSummary['Supervisor Commission'] = totalSupervisorCommission;
+
+            // Recalculate weights based on boardCounts for allocation of project-wide costs
+            const totalBoards = boardCounts.reduce((a, b) => a + b, 0);
+            const weights = project.areas.map((_, i) => totalBoards > 0 ? boardCounts[i] / totalBoards : (project.areas.length > 0 ? 1 / project.areas.length : 0));
+
+            // Allocate costs to areas
+            out.areaCost.forEach((areaRow, areaIndex) => {
+                // Allocate coeff-based material costs
+                MATERIAL_ITEMS.forEach(item => {
+                    const itemKeyForPrice = ITEM_KEYS[item];
+                    if (!PROJECT_SUPPLY_ITEMS_LIST.includes(item)) { // Only for coeff-based materials
+                        const areaRawQty = areaRow.areaItemsRaw[item] || 0;
+                        const totalRawQtyForThisItem = Array.from(itemRawQuantitiesByArea.get(item)?.values() || []).reduce((a, b) => a + b, 0);
+
+                        let allocatedQty = 0;
+                        if (totalRawQtyForThisItem > 0) {
+                            const allocationRatio = areaRawQty / totalRawQtyForThisItem;
+                            allocatedQty = allocationRatio * (out.purchase[item] || 0);
+                        }
+                        
+                        const cost = allocatedQty * (prices[itemKeyForPrice] || 0);
+                        areaRow.components[item] = cost;
+                    }
+                });
+                delete areaRow.areaItemsRaw; // Clean up intermediate raw quantities
+
+                // Allocate project-wide expenses and project supplies based on gypsum board weight
+                const w = (totalBoards > 0 && areaIndex < weights.length) ? weights[areaIndex] : (project.areas.length > 0 ? 1 / project.areas.length : 0);
+
+                areaRow.components['Alloc Transport'] = (out.totalCostsSummary['Alloc Transport'] || 0) * w;
+                areaRow.components['Alloc Daily'] = (out.totalCostsSummary['Alloc Daily'] || 0) * w;
+                areaRow.components['Alloc Other Costs'] = (out.totalCostsSummary['Alloc Other Costs'] || 0) * w;
+
+                for (const item of PROJECT_SUPPLY_ITEMS_LIST) {
+                    areaRow.components[item] = (individualProjectSupplyCosts[item] || 0) * w;
+                }
+            });
+
+
+            out.areaTotals = out.areaCost.map((row, i) => {
+                let cost = Object.values(row.components).reduce((a, b) => a + (+b || 0), 0);
+                const area = project.areas[i];
+                
+                const costPerSqft = area.sqft > 0 ? cost / area.sqft : 0;
+
+                const sellTotal = area.sellPerSqft * area.sqft;
+                const profit = sellTotal - cost;
+                const margin = sellTotal > 0 ? ((sellTotal - cost) / sellTotal) * 100 : 0;
+
+                return {
+                    name: row.name,
+                    type: area.type,
+                    sqft: area.sqft,
+                    cost: cost,
+                    costPerSqft: costPerSqft,
+                    sellPerSqft: area.sellPerSqft,
+                    sellTotal: sellTotal,
+                    margin: margin,
+                    profit: profit
+                };
+            });
+
+            out.metrics = {
+                totalSqft,
+                days: effectiveDays,
+                trips: effectiveTrips,
+                calculatedDays: calculatedDays,
+                calculatedTrips: calculatedTrips,
+                suppliesCost: Object.values(individualProjectSupplyCosts).reduce((sum, cost) => sum + cost, 0), // Sum of all project supply costs
+                totalDaily,
+                totalTransport,
+                totalOther
+            };
+
+            return out;
+        }
+
+        // Rendering Results --------------------------------------------------------
+
+        /**
+         * Renders the "Cost Components by Area", "Pricing & Profit Summary",
+         * and "Material Purchase Summary" tables.
+         */
+        function renderResults() {
+            const project = app.projectsData[app.activeProjectId];
+            if (!project) return;
+
+            const calculations = calcProject(project);
+
+            // Render Costs by Area table
+            const costTable = $('#areaCostTable');
+            const headers = ['Area', 'Type', 'SqFt'];
+            const allCompKeys = new Set();
+            calculations.areaCost.forEach(r => Object.keys(r.components).forEach(k => allCompKeys.add(k)));
+
+            // Define the order and filter for components in the results table
+            const orderedComponentKeys = [
+                'Gypsum Board (each)', 'GI Channel (piece)', 'Putty Pack', 'Wall Filler (20L)',
+                'Gypsum Screws (1000 pcs)', 'Hilty Screw (piece)', 'Wall Plug (piece)',
+                'Rivet Screws (boxes)', 'Primer (20L)', 'Finish Paint (20L)', 'Gypsum Gum',
+                // Project supplies that should show if they have an input quantity > 0
+                ...PROJECT_SUPPLY_ITEMS_LIST,
+                'Gypsum Labour', 'Putty / Paint Labour', 'Supervisor Commission', 'Area Specific Extra',
+                'Alloc Transport', 'Alloc Daily', 'Alloc Other Costs'
+            ].filter(key => {
+                if (PROJECT_SUPPLY_ITEMS_LIST.includes(key)) {
+                    const qtyKey = SUPPLY_QTY_KEYS_MAP[key]; // Use the new map to get the correct quantity key
+                    const inputQty = project.supplies[qtyKey] || 0; // Access quantity correctly
+                    return inputQty > 0;
+                }
+                // For other items (coeff-based materials, labour, expenses), show if total project cost is > 0
+                return (calculations.totalCostsSummary[key] || 0) > 0.0001;
+            });
+
+
+            const columns = [...headers, ...orderedComponentKeys, 'Total Cost (Rs.)'];
+
+            const headerRowHtml = columns.map(c => {
+                let textAlign = 'text-right';
+                if (['Area', 'Type'].includes(c)) {
+                    textAlign = 'text-left';
+                }
+                return `<th class="py-2 px-3 border border-orange-300 ${textAlign}">${c}</th>`;
+            }).join('');
+
+            const tableBodyHtml = calculations.areaCost.map((row, i) => {
+                const total = Object.values(row.components).reduce((a, b) => a + (+b || 0), 0);
+                const rowData = [
+                    `<td class="py-2 px-3 border border-orange-200 text-left">${row.name || `Area ${i + 1}`}</td>`,
+                    `<td class="py-2 px-3 border border-orange-200 text-left">${row.type}</td>`,
+                    `<td class="py-2 px-3 border border-orange-200 text-right">${formatCurrency(row.sqft)}</td>`,
+                    ...orderedComponentKeys.map(k => {
+                        return `<td class="py-2 px-3 border border-orange-200 text-right">${formatCurrency(row.components[k] || 0)}</td>`;
+                    }),
+                    `<td class="py-2 px-3 border border-orange-200 text-right font-semibold">${formatCurrency(total)}</td>`
+                ];
+                return `<tr class="bg-orange-50 hover:bg-orange-100 transition-colors duration-150">${rowData.join('')}</tr>`;
+            }).join('');
+
+
+            const totals = new Array(columns.length).fill('');
+            totals[0] = '<strong class="text-orange-900">Totals</strong>';
+            totals[2] = `<strong class="text-orange-900">${formatCurrency(calculations.areaTotals.reduce((a, b) => a + b.sqft, 0))}</strong>`;
+            orderedComponentKeys.forEach((k, idx) => {
+                totals[3 + idx] = `<strong class="text-orange-900">${formatCurrency(calculations.totalCostsSummary[k] || 0)}</strong>`;
+            });
+            const grandTotalCost = calculations.areaTotals.reduce((a, b) => a + b.cost, 0);
+            totals[columns.length - 1] = `<strong class="text-orange-900">${formatCurrency(grandTotalCost)}</strong>`;
+            const totalsRowHtml = `<tr class="bg-orange-200 font-bold">${totals.map((v, i) => {
+                let textAlign = 'text-right';
+                if (i < 1) textAlign = 'text-left';
+                return `<td class="py-2 px-3 border border-orange-300 ${textAlign}">${v}</td>`;
+            }).join('')}</tr>`;
+
+            costTable.innerHTML = `<thead class="bg-orange-200"><tr>${headerRowHtml}</tr></thead><tbody>${tableBodyHtml}${totalsRowHtml}</tbody>`;
+
+            // Render Pricing Summary table
+            const pricingTable = $('#pricingTable');
+            const pricingCols = ['Area', 'Type', 'SqFt', 'Total Cost (Rs.)', 'Cost/SqFt (Rs.)', 'Price/SqFt (Rs.)', 'Total Price (Rs.)', 'Margin %', 'Profit (Rs.)'];
+            const pricingHeaderRowHtml = pricingCols.map(c => `<th class="py-2 px-3 border border-orange-300 text-left last:text-right first:text-left">${c}</th>`).join('');
+
+            const pricingBodyHtml = calculations.areaTotals.map((areaCalculated, i) => {
+                const area = project.areas[i];
+                
+                return `<tr class="bg-orange-50 hover:bg-orange-100 transition-colors duration-150">
+                    <td class="py-2 px-3 border border-orange-200 text-left">${area.name || `Area ${i + 1}`}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-left">${area.type}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-right">${formatCurrency(areaCalculated.sqft)}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-right">${formatCurrency(areaCalculated.cost)}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-right">${formatNum(areaCalculated.costPerSqft, 2)}</td>
+                    <td class="py-2 px-3 border border-orange-200">
+                        <input type="number" step="0.01" value="${formatNum(area.sellPerSqft, 2)}" data-i="${i}" data-table="pricing" data-field="price" class="w-full bg-orange-100 text-orange-900 border border-orange-200 rounded-md p-1 focus:ring-orange-500 focus:border-orange-500 text-right">
+                    </td>
+                    <td class="py-2 px-3 border border-orange-200 text-right">${formatCurrency(areaCalculated.sellTotal)}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-right">${formatNum(areaCalculated.margin, 1)}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-right font-semibold">${formatCurrency(areaCalculated.profit)}</td>
+                </tr>`;
+            }).join('');
+
+            let overallCalculatedCost = 0;
+            const paymentTrackerItems = [
+                ...sections['Direct Material Payable'],
+                ...sections['Gypsum Labour Payable'],
+                ...sections['Putty Labour Payable'],
+                ...sections['Supervisor Commission Payable'],
+                ...sections['Other Project Expenses'], // All project supplies are here
+                ...sections['Travelling & Transport Allocation']
+            ];
+
+            paymentTrackerItems.forEach(item => {
+                const overrideCost = project.payments[item]?.totalCostOverride;
+                if (overrideCost !== null && overrideCost !== undefined) {
+                    overallCalculatedCost += overrideCost;
+                } else {
+                    overallCalculatedCost += calculations.totalCostsSummary[item] || 0;
+                }
+            });
+
+            const totalCostSummary = overallCalculatedCost;
+            const totalSellSummary = calculations.areaTotals.reduce((a, b) => a + b.sellTotal, 0);
+            const totalProfitSummary = totalSellSummary - totalCostSummary;
+            const totalSqftSummary = calculations.metrics.totalSqft;
+            const totalCostPerSqftSummary = totalSqftSummary > 0 ? totalCostSummary / totalSqftSummary : 0;
+            const totalMarginSummary = totalSellSummary > 0 ? (totalProfitSummary / totalSellSummary) * 100 : 0;
+
+            const pricingTotalsRowHtml = `<tr class="bg-orange-200 font-bold">
+                <td class="py-2 px-3 border border-orange-300 text-left"><strong>Totals</strong></td>
+                <td class="py-2 px-3 border border-orange-300"></td>
+                <td class="py-2 px-3 border border-orange-300 text-right"><strong>${formatCurrency(totalSqftSummary)}</strong></td>
+                <td class="py-2 px-3 border border-orange-300 text-right"><strong>${formatCurrency(totalCostSummary)}</strong></td>
+                <td class="py-2 px-3 border border-orange-300 text-right"><strong>${formatNum(totalCostPerSqftSummary, 2)}</strong></td>
+                <td class="py-2 px-3 border border-orange-300"></td>
+                <td class="py-2 px-3 border border-orange-300 text-right"><strong>${formatCurrency(totalSellSummary)}</strong></td>
+                <td class="py-2 px-3 border border-orange-300 text-right"><strong>${formatNum(totalMarginSummary, 1)}</strong></td>
+                <td class="py-2 px-3 border border-orange-300 text-right"><strong>${formatCurrency(totalProfitSummary)}</strong></td>
+            </tr>`;
+
+            pricingTable.innerHTML = `<thead class="bg-orange-200"><tr>${pricingHeaderRowHtml}</tr></thead><tbody>${pricingBodyHtml}${pricingTotalsRowHtml}</tbody>`;
+
+            // Event listener for Pricing & Profit Summary Price/SqFt input
+            $$('#pricingTable input[data-field="price"]').forEach(inp => {
+                inp.onchange = (e) => {
+                    const index = +e.target.dataset.i;
+                    const value = +e.target.value || 0; // The Price/SqFt entered by user
+                    const area = project.areas[index];
+
+                    // Calculate the total selling price implied by this input in the main table
+                    const impliedTotalPrice = value * area.sqft;
+
+                    // Update the master sellPerSqft (which is tied to the main table's SqFt)
+                    area.sellPerSqft = value; 
+
+                    saveAppDataToLocalStorage();
+                    renderResults(); // Re-render both tables to show synchronized changes
+                    renderPayments();
+                };
+                inp.oninput = () => saveAppDataToLocalStorage();
+            });
+
+
+            // Render Special Pricing Table
+            const specialPricingTable = $('#specialPricingTable');
+            const specialPricingCols = ['Area', 'Type', 'Actual SqFt', 'Total Cost (Rs.)', 'Cost/SqFt (Rs.)', 'Price/SqFt (Rs.)', 'Total Price (Rs.)', 'Margin %', 'Profit (Rs.)'];
+            const specialPricingHeaderRowHtml = specialPricingCols.map(c => `<th class="py-2 px-3 border border-purple-300 text-left last:text-right first:text-left">${c}</th>`).join('');
+
+            let specialTotalCostSummary = 0;
+            let specialTotalSellSummary = 0;
+            let specialTotalProfitSummary = 0;
+            let specialTotalActualSqft = 0;
+
+            const specialPricingBodyHtml = calculations.areaTotals.map((areaCalculated, i) => {
+                const areaData = project.areas[i];
+
+                const effectiveActualSqft = (areaData.specialSqft !== null && areaData.specialSqft > 0) ? areaData.specialSqft : areaCalculated.sqft;
+
+                const totalCost = areaCalculated.cost;
+                const costPerSqftSpecial = effectiveActualSqft > 0 ? totalCost / effectiveActualSqft : 0;
+
+                // The master sellPerSqft from the area data
+                const currentMasterSellPerSqft = areaData.sellPerSqft; 
+                
+                // Calculate the Price/SqFt to display in the Special Pricing table
+                // This is derived from the Master SellPerSqft and THIS table's effectiveActualSqft.
+                const pricePerSqftSpecial = effectiveActualSqft > 0 ? (currentMasterSellPerSqft * areaData.sqft) / effectiveActualSqft : 0;
+
+
+                const totalPriceSpecial = pricePerSqftSpecial * effectiveActualSqft; // This should be equal to (currentMasterSellPerSqft * areaData.sqft)
+                const profitSpecial = totalPriceSpecial - totalCost;
+                const marginSpecial = totalPriceSpecial > 0 ? (profitSpecial / totalPriceSpecial) * 100 : 0;
+
+                specialTotalCostSummary += totalCost;
+                specialTotalSellSummary += totalPriceSpecial;
+                specialTotalProfitSummary += profitSpecial;
+                specialTotalActualSqft += effectiveActualSqft;
+
+                return `<tr class="bg-purple-50 hover:bg-purple-100 transition-colors duration-150">
+                    <td class="py-2 px-3 border border-purple-200 text-left">${areaData.name || `Area ${i + 1}`}</td>
+                    <td class="py-2 px-3 border border-purple-200 text-left">${areaData.type}</td>
+                    <td class="py-2 px-3 border border-purple-200">
+                        <input type="number" step="1" value="${effectiveActualSqft}" data-i="${i}" data-field="specialSqft" class="w-full bg-purple-100 text-purple-900 border border-purple-200 rounded-md p-1 focus:ring-purple-500 focus:border-purple-500 text-right special-pricing-sqft-input">
+                    </td>
+                    <td class="py-2 px-3 border border-purple-200 text-right">${formatCurrency(totalCost)}</td>
+                    <td class="py-2 px-3 border border-purple-200 text-right">${formatNum(costPerSqftSpecial, 2)}</td>
+                    <td class="py-2 px-3 border border-purple-200">
+                        <input type="number" step="0.01" value="${formatNum(pricePerSqftSpecial, 2)}" data-i="${i}" data-field="specialPrice" class="w-full bg-purple-100 text-purple-900 border border-purple-200 rounded-md p-1 focus:ring-purple-500 focus:border-purple-500 text-right special-pricing-price-input">
+                    </td>
+                    <td class="py-2 px-3 border border-purple-200 text-right">${formatCurrency(totalPriceSpecial)}</td>
+                    <td class="py-2 px-3 border border-purple-200 text-right">${formatNum(marginSpecial, 1)}</td>
+                    <td class="py-2 px-3 border border-purple-200 text-right font-semibold">${formatCurrency(profitSpecial)}</td>
+                </tr>`;
+            }).join('');
+
+            const specialTotalCostPerSqftSummary = specialTotalActualSqft > 0 ? specialTotalCostSummary / specialTotalActualSqft : 0;
+            const specialTotalMarginSummary = specialTotalSellSummary > 0 ? (specialTotalProfitSummary / specialTotalSellSummary) * 100 : 0;
+
+            const specialPricingTotalsRowHtml = `<tr class="bg-purple-200 font-bold">
+                <td class="py-2 px-3 border border-purple-300 text-left"><strong>Totals</strong></td>
+                <td class="py-2 px-3 border border-purple-300"></td>
+                <td class="py-2 px-3 border border-purple-300 text-right"><strong>${formatCurrency(specialTotalActualSqft)}</strong></td>
+                <td class="py-2 px-3 border border-purple-300 text-right"><strong>${formatCurrency(specialTotalCostSummary)}</strong></td>
+                <td class="py-2 px-3 border border-purple-300 text-right"><strong>${formatNum(specialTotalCostPerSqftSummary, 2)}</strong></td>
+                <td class="py-2 px-3 border border-purple-300"></td>
+                <td class="py-2 px-3 border border-purple-300 text-right"><strong>${formatCurrency(specialTotalSellSummary)}</strong></td>
+                <td class="py-2 px-3 border border-purple-300 text-right"><strong>${formatNum(specialTotalMarginSummary, 1)}</strong></td>
+                <td class="py-2 px-3 border border-purple-300 text-right"><strong>${formatCurrency(specialTotalProfitSummary)}</strong></td>
+            </tr>`;
+
+            specialPricingTable.innerHTML = `<thead class="bg-purple-200"><tr>${specialPricingHeaderRowHtml}</tr></thead><tbody>${specialPricingBodyHtml}${specialPricingTotalsRowHtml}</tbody>`;
+
+            // Event listener for Special Pricing Actual SqFt input
+            $$('#specialPricingTable input.special-pricing-sqft-input').forEach(inp => {
+                inp.onchange = (e) => {
+                    const index = +e.target.dataset.i;
+                    const value = +e.target.value || 0;
+                    project.areas[index].specialSqft = e.target.value === '' ? null : value;
+                    saveAppDataToLocalStorage();
+                    renderResults();
+                    renderPayments();
+                };
+                inp.oninput = () => saveAppDataToLocalStorage();
+            });
+
+            // Event listener for Special Pricing Price/SqFt input
+            $$('#specialPricingTable input.special-pricing-price-input').forEach(inp => {
+                inp.onchange = (e) => {
+                    const index = +e.target.dataset.i;
+                    const value = +e.target.value || 0; // The Price/SqFt entered by user for the special table
+                    const area = project.areas[index];
+                    const calculatedArea = calculations.areaTotals[index]; // To get the main sqft if specialSqft is not used for calculation
+
+                    // Get the 'Actual SqFt' that was used in THIS special pricing row's display
+                    const effectiveActualSqft = (area.specialSqft !== null && area.specialSqft > 0) ? area.specialSqft : calculatedArea.sqft;
+
+                    // Calculate the total selling price implied by this input in the Special Pricing table
+                    const impliedTotalPrice = value * effectiveActualSqft;
+
+                    // Update the master sellPerSqft (project.areas[index].sellPerSqft)
+                    // so that it produces this SAME impliedTotalPrice when multiplied by the main area.sqft.
+                    area.sellPerSqft = area.sqft > 0 ? impliedTotalPrice / area.sqft : 0;
+
+                    saveAppDataToLocalStorage();
+                    renderResults(); // Re-render both tables
+                    renderPayments();
+                };
+                inp.oninput = () => saveAppDataToLocalStorage();
+            });
+
+
+            // Render Purchase Summary table
+            const purchaseTable = $('#purchaseTable');
+            const purchaseHeaders = ['Material', 'Total Quantity Needed', 'Unit of Measure', 'Unit Price (Rs.)', 'Total Cost (Rs.)'];
+            const purchaseHeaderRowHtml = purchaseHeaders.map(h => `<th class="py-2 px-3 border border-orange-300 text-left last:text-right first:text-left">${h}</th>`).join('');
+
+            const purchaseOrder = [
+                'Gypsum Board (each)', 'GI Channel (piece)', 'Gypsum Screws (1000 pcs)', 'Rivet Screws (boxes)',
+                'Hilty Screw (piece)', 'Wall Plug (piece)', 'Putty Pack', 'Gypsum Gum', 'Wall Filler (20L)',
+                'Primer (20L)', 'Finish Paint (20L)',
+                ...PROJECT_SUPPLY_ITEMS_LIST // Include project supply items here
+            ];
+
+            let totalPurchaseSummaryCost = 0;
+
+            const purchaseBodyHtml = purchaseOrder.map(item => {
+                const qty = calculations.purchase[item] || 0;
+                // Only show if quantity is significant
+                if (qty <= 0.0001) return ''; 
+
+                const key = ITEM_KEYS[item];
+                const unitPrice = project.prices[key] || 0;
+
+                const itemTotalCost = qty * unitPrice;
+                totalPurchaseSummaryCost += itemTotalCost;
+
+                let unit = '';
+                if (item.includes('(20L)')) unit = '20L buckets';
+                else if (item.includes('Board')) unit = 'sheets';
+                else if (item.includes('Channel')) unit = 'pieces';
+                else if (item.includes('Screws (1000')) unit = 'boxes (1000)';
+                else if (item.includes('boxes')) unit = 'boxes';
+                else if (item.includes('piece') || item.includes('Bit')) unit = 'pieces';
+                else if (item.includes('(days)')) unit = 'days';
+                else if (item.includes('Gypsum Gum')) unit = 'packs (25kg)';
+                else unit = 'units';
+
+                return `<tr class="bg-orange-50 hover:bg-orange-100 transition-colors duration-150">
+                    <td class="py-2 px-3 border border-orange-200 text-left">${item}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-right">${formatCurrency(qty)}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-left">${unit}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-right">${formatCurrency(unitPrice)}</td>
+                    <td class="py-2 px-3 border border-orange-200 text-right font-semibold">${formatCurrency(itemTotalCost)}</td>
+                </tr>`;
+            }).join('');
+
+            const totalPurchaseRowHtml = `<tr class="bg-orange-200 font-bold">
+                <td class="py-2 px-3 border border-orange-300 text-left" colspan="4"><strong>Total Material Purchase Cost</strong></td>
+                <td class="py-2 px-3 border border-orange-300 text-right"><strong>${formatCurrency(totalPurchaseSummaryCost)}</strong></td>
+            </tr>`;
+
+            purchaseTable.innerHTML = `<thead class="bg-orange-200"><tr>${purchaseHeaderRowHtml}</tr></thead><tbody>${purchaseBodyHtml}${totalPurchaseRowHtml}</tbody>`;
+        }
+
+
+        // Payments Tracker UI and Logic ---------------------------------------------
+        const sections = {
+            'Direct Material Payable': [
+                'Gypsum Board (each)', 'GI Channel (piece)', 'Putty Pack', 'Gypsum Gum', 'Wall Filler (20L)',
+                'Gypsum Screws (1000 pcs)', 'Hilty Screw (piece)', 'Wall Plug (piece)', 'Rivet Screws (boxes)',
+                'Primer (20L)', 'Finish Paint (20L)'
+            ],
+            'Gypsum Labour Payable': ['Gypsum Labour'],
+            'Putty Labour Payable': ['Putty / Paint Labour'],
+            'Supervisor Commission Payable': ['Supervisor Commission'],
+            'Other Project Expenses': [
+                'Alloc Other Costs', // This is the lump sum from Expenses, allocated
+                'Area Specific Extra', // Added Area Specific Extra to payments tracker
+                ...PROJECT_SUPPLY_ITEMS_LIST // All project supplies are now dynamically included here
+            ],
+            'Travelling & Transport Allocation': ['Alloc Transport', 'Alloc Daily']
+        };
+
+        /**
+         * Recalculates the total 'paid' amount for an item based on its history.
+         * @param {string} itemName - The name of the payment item.
+         */
+        function updateItemPaidTotal(itemName) {
+            const project = app.projectsData[app.activeProjectId];
+            if (!project || !project.payments[itemName]) return;
+
+            project.payments[itemName].paid = project.payments[itemName].history.reduce((sum, p) => sum + (+p.amount || 0), 0);
+        }
+
+        /**
+         * Renders the Payments Tracker table.
+         */
+        function renderPayments() {
+            const project = app.projectsData[app.activeProjectId];
+            if (!project) return;
+
+            const calculations = calcProject(project);
+            const paymentsTable = $('#paymentsTable');
+            let tableHtml = '';
+
+            let grandTotalProjectCost = 0;
+            let grandTotalPaid = 0;
+            let grandTotalRemaining = 0;
+
+            for (const sectionTitle in sections) {
+                let sectionRowsHtml = '';
+                let sectionTotalCost = 0;
+                let sectionPaidSoFar = 0;
+                let sectionRemaining = 0;
+                let hasVisibleItemsInSection = false;
+
+                sections[sectionTitle].forEach(item => {
+                    if (!project.payments[item]) {
+                        project.payments[item] = { totalCostOverride: null, paid: 0, history: [] };
+                    }
+
+                    const calculatedCost = calculations.totalCostsSummary[item] || 0;
+                    const paid = project.payments[item].paid || 0;
+                    const historyLength = project.payments[item].history?.length || 0;
+                    const totalCostOverride = project.payments[item].totalCostOverride;
+                    const currentItemCost = (totalCostOverride !== null && totalCostOverride !== undefined) ? totalCostOverride : calculatedCost;
+
+                    let shouldHide;
+
+                    // For project supplies, visibility is primarily driven by their input quantity.
+                    // Show them if quantity > 0, or if there's a payment history/override, even if quantity is later set to 0.
+                    if (PROJECT_SUPPLY_ITEMS_LIST.includes(item)) {
+                        const qtyKey = SUPPLY_QTY_KEYS_MAP[item];
+                        const inputQty = project.supplies[qtyKey] || 0;
+
+                        shouldHide = (inputQty <= 0) &&
+                                     (totalCostOverride === null || Math.abs(totalCostOverride) < 0.0001) &&
+                                     (paid === 0) &&
+                                     (historyLength === 0);
+                    } else {
+                        // Original logic for all other non-project-supply items.
+                        shouldHide = (Math.abs(calculatedCost) < 0.0001) &&
+                                     (totalCostOverride === null || Math.abs(totalCostOverride) < 0.0001) &&
+                                     (paid === 0) &&
+                                     (historyLength === 0);
+                    }
+
+                    if (shouldHide) {
+                        return; // Skip this item if all conditions for hiding are met
+                    }
+
+                    hasVisibleItemsInSection = true;
+                    const remaining = currentItemCost - paid;
+
+                    sectionTotalCost += currentItemCost;
+                    sectionPaidSoFar += paid;
+                    sectionRemaining += remaining;
+
+                    sectionRowsHtml += `<tr class="bg-teal-50 hover:bg-teal-100 transition-colors duration-150">
+                                        <td class="py-2 px-3 border border-teal-200 text-left">${item}</td>
+                                        <td class="py-2 px-3 border border-teal-200">
+                                            <input type="number" step="0.01" value="${formatNum(currentItemCost, 2)}" data-item-name="${item}" class="w-full bg-teal-100 text-teal-900 border border-teal-200 rounded-md p-1 focus:ring-teal-500 focus:border-teal-500 text-right payment-cost-input">
+                                            <small class="text-xs text-teal-700 mt-1 block">Calculated: ${formatCurrency(calculatedCost)}</small>
+                                        </td>
+                                        <td class="py-2 px-3 border border-teal-200 text-right paid-so-far cursor-pointer text-blue-600 hover:underline" data-item-name="${item}">${formatCurrency(paid)}</td>
+                                        <td class="py-2 px-3 border border-teal-200 text-right">${formatCurrency(remaining)}</td>
+                                  </tr>`;
+                });
+
+                if (hasVisibleItemsInSection) {
+                    tableHtml += `<thead>
+                                    <tr class="bg-teal-700 text-white">
+                                        <th class="py-2 px-3 border border-teal-600 text-left" colspan="4">${sectionTitle}</th>
+                                    </tr>
+                                    <tr class="bg-teal-200 text-teal-900">
+                                        <th class="py-2 px-3 border border-teal-300 text-left">Item</th>
+                                        <th class="py-2 px-3 border border-teal-300 text-right">Total Cost</th>
+                                        <th class="py-2 px-3 border border-teal-300 text-right">Paid So Far</th>
+                                        <th class="py-2 px-3 border border-teal-300 text-right">Remaining</th>
+                                    </tr>
+                                  </thead><tbody>`;
+                    tableHtml += sectionRowsHtml;
+                    tableHtml += `<tr class="bg-teal-200 font-bold text-teal-900">
+                                    <td class="py-2 px-3 border border-teal-300 text-left"><strong>${sectionTitle.replace(' Payable', '').replace(' Allocation', '')} Total</strong></td>
+                                    <td class="py-2 px-3 border border-teal-300 text-right"><strong>${formatCurrency(sectionTotalCost)}</strong></td>
+                                    <td class="py-2 px-3 border border-teal-300 text-right"><strong>${formatCurrency(sectionPaidSoFar)}</strong></td>
+                                    <td class="py-2 px-3 border border-teal-300 text-right"><strong>${formatCurrency(sectionRemaining)}</strong></td>
+                                  </tr></tbody>`;
+                    
+                    grandTotalProjectCost += sectionTotalCost;
+                    grandTotalPaid += sectionPaidSoFar;
+                    grandTotalRemaining += sectionRemaining;
+                }
+            }
+
+            // Grand Total Row
+            tableHtml += `<tfoot>
+                            <tr class="bg-teal-800 text-white text-lg font-bold">
+                                <td class="py-3 px-3 border border-teal-700 text-left">PROJECT TOTAL</td>
+                                <td class="py-3 px-3 border border-teal-700 text-right">${formatCurrency(grandTotalProjectCost)}</td>
+                                <td class="py-3 px-3 border border-teal-700 text-right">${formatCurrency(grandTotalPaid)}</td>
+                                <td class="py-3 px-3 border border-teal-700 text-right">${formatCurrency(grandTotalRemaining)}</td>
+                            </tr>
+                          </tfoot>`;
+
+            paymentsTable.innerHTML = tableHtml;
+
+            $$('#paymentsTable .payment-cost-input').forEach(input => {
+                input.onchange = (e) => {
+                    const itemName = e.target.dataset.itemName;
+                    const value = +e.target.value;
+                    project.payments[itemName].totalCostOverride = (e.target.value === '' || value === 0) ? null : value;
+                    saveAppDataToLocalStorage();
+                    renderResults();
+                    renderPayments();
+                };
+                input.oninput = () => saveAppDataToLocalStorage();
+            });
+
+            $$('#paymentsTable .paid-so-far').forEach(cell => {
+                cell.onclick = (e) => {
+                    const itemName = e.target.dataset.itemName;
+                    openHistoryModal(itemName);
+                };
+            });
+        }
+
+        /**
+         * Populates the payment item select dropdown in the payment modal.
+         */
+        function populatePaymentItemSelect() {
+            const project = app.projectsData[app.activeProjectId];
+            if (!project) return;
+            const calculations = calcProject(project);
+            const select = $('#paymentItemSelect');
+            select.innerHTML = '';
+
+            const groupedItemsForSelect = {};
+            for (const sectionTitle in sections) {
+                groupedItemsForSelect[sectionTitle] = [];
+                sections[sectionTitle].forEach(item => {
+                    if (!project.payments[item]) {
+                        project.payments[item] = { totalCostOverride: null, paid: 0, history: [] };
+                    }
+                    const calculatedCost = calculations.totalCostsSummary[item] || 0;
+                    const paid = project.payments[item].paid || 0;
+                    const historyLength = project.payments[item].history?.length || 0;
+                    const totalCostOverride = project.payments[item].totalCostOverride;
+
+                    // Use the same logic for showing in the dropdown
+                    const shouldHide = (Math.abs(calculatedCost) < 0.0001) &&
+                                       (totalCostOverride === null || Math.abs(totalCostOverride) < 0.0001) &&
+                                       (paid === 0) &&
+                                       (historyLength === 0);
+
+                    if (!shouldHide) {
+                        groupedItemsForSelect[sectionTitle].push(item);
+                    }
+                });
+            }
+
+            for (const group in groupedItemsForSelect) {
+                if (groupedItemsForSelect[group].length > 0) {
+                    const optgroup = document.createElement('optgroup');
+                    optgroup.label = group;
+                    groupedItemsForSelect[group].forEach(item => {
+                        const option = document.createElement('option');
+                        option.value = item;
+                        option.textContent = item;
+                        optgroup.appendChild(option);
+                    });
+                    select.appendChild(optgroup);
+                }
+            }
+        }
+
+        /**
+         * Opens a modal.
+         * @param {string} modalId - The ID of the modal to open.
+         */
+        function openModal(modalId) {
+            $('#' + modalId).classList.add('open');
+        }
+
+        /**
+         * Closes a modal.
+         * @param {string} modalId - The ID of the modal to close.
+         */
+        function closeModal(modalId) {
+            $('#' + modalId).classList.remove('open');
+        }
+
+        /**
+         * Handles recording a new payment.
+         */
+        function recordPayment() {
+            const project = app.projectsData[app.activeProjectId];
+            if (!project) return;
+
+            const item = $('#paymentItemSelect').value;
+            const description = $('#paymentDescription').value.trim() || 'Payment'; // Get description, default to 'Payment'
+            const amount = +$('#paymentAmount').value;
+            const date = $('#paymentDate').value;
+
+            if (!item || isNaN(amount) || amount <= 0 || !date) {
+                alert('Please select an item, enter a valid amount, and select a date.');
+                return;
+            }
+
+            if (!project.payments[item]) {
+                project.payments[item] = { totalCostOverride: null, paid: 0, history: [] };
+            }
+
+            project.payments[item].paid += amount;
+            project.payments[item].history.push({ date: date, amount: amount, description: description }); // Save description
+            project.payments[item].history.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            saveAppDataToLocalStorage(false);
+            closeModal('paymentModal');
+            renderPayments();
+            $('#paymentAmount').value = '';
+            $('#paymentDate').value = '';
+            $('#paymentDescription').value = 'Payment'; // Reset description to default
+        }
+
+        /**
+         * Edits an existing payment in the history.
+         * @param {string} itemName - The name of the item.
+         * @param {number} paymentIndex - The index of the payment in the history array.
+         * @param {string} newDate - The new date for the payment.
+         * @param {string} newDescription - The new description for the payment.
+         * @param {number} newAmount - The new amount for the payment.
+         */
+        function editPayment(itemName, paymentIndex, newDate, newDescription, newAmount) {
+            const project = app.projectsData[app.activeProjectId];
+            if (!project) return;
+
+            const itemPayments = project.payments[itemName];
+
+            if (!itemPayments || !itemPayments.history || paymentIndex < 0 || paymentIndex >= itemPayments.history.length) {
+                console.error('Invalid payment or index for editing.');
+                return;
+            }
+
+            if (isNaN(newAmount) || newAmount <= 0 || !newDate) {
+                alert('Please enter a valid amount and date for the payment.');
+                return;
+            }
+
+            itemPayments.history[paymentIndex] = { date: newDate, amount: newAmount, description: newDescription };
+            itemPayments.history.sort((a, b) => new Date(a.date) - new Date(b.date)); // Re-sort after edit
+
+            updateItemPaidTotal(itemName); // Recalculate total paid
+            saveAppDataToLocalStorage(false);
+            closeModal('historyModal');
+            renderPayments();
+            openHistoryModal(itemName); // Re-open history to show updated state
+            alert('Payment updated successfully!');
+        }
+
+        /**
+         * Opens the payment history modal for a specific item.
+         * @param {string} itemName - The name of the item for which to show history.
+         */
+        function openHistoryModal(itemName) {
+            const project = app.projectsData[app.activeProjectId];
+            if (!project) return;
+
+            const historyBody = $('#paymentHistoryBody');
+            historyBody.innerHTML = '';
+            $('#historyItemName').textContent = itemName;
+
+            const itemPayments = project.payments[itemName]?.history || [];
+
+            if (itemPayments.length === 0) {
+                historyBody.innerHTML = '<tr><td colspan="4" class="py-2 px-3 text-center text-gray-400">No payment history for this item.</td></tr>';
+            } else {
+                itemPayments.forEach((payment, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'bg-gray-800 hover:bg-gray-700 transition-colors duration-150';
+                    tr.innerHTML = `<td class="py-2 px-3 border border-gray-600">
+                                        <input type="date" value="${payment.date}" data-field="date" class="w-full bg-gray-700 text-gray-100 border border-gray-600 rounded-md p-1 focus:ring-teal-500 focus:border-teal-500">
+                                    </td>
+                                    <td class="py-2 px-3 border border-gray-600">
+                                        <input type="text" value="${payment.description || 'Payment'}" data-field="description" class="w-full bg-gray-700 text-gray-100 border border-gray-600 rounded-md p-1 focus:ring-teal-500 focus:border-teal-500">
+                                    </td>
+                                    <td class="py-2 px-3 border border-gray-600 text-right">
+                                        <input type="number" step="0.01" value="${formatNum(payment.amount, 2)}" data-field="amount" class="w-full bg-gray-700 text-gray-100 border border-gray-600 rounded-md p-1 focus:ring-teal-500 focus:border-teal-500 text-right">
+                                    </td>
+                                    <td class="py-2 px-3 border border-gray-600 text-center">
+                                        <button class="ml-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-2 py-1 rounded-md transition duration-200 save-payment-edit-btn" data-item-name="${itemName}" data-payment-index="${idx}">Save</button>
+                                        <button class="ml-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-2 py-1 rounded-md transition duration-200 delete-payment-btn" data-item-name="${itemName}" data-payment-index="${idx}">Delete</button>
+                                    </td>`;
+                    historyBody.appendChild(tr);
+                });
+
+                $$('#paymentHistoryBody .save-payment-edit-btn').forEach(btn => {
+                    btn.onclick = (e) => {
+                        const name = e.target.dataset.itemName;
+                        const index = +e.target.dataset.paymentIndex;
+                        const row = e.target.closest('tr');
+                        const newDate = row.querySelector('input[data-field="date"]').value;
+                        const newDescription = row.querySelector('input[data-field="description"]').value.trim() || 'Payment';
+                        const newAmount = +row.querySelector('input[data-field="amount"]').value;
+                        editPayment(name, index, newDate, newDescription, newAmount);
+                    };
+                });
+
+                $$('#paymentHistoryBody .delete-payment-btn').forEach(btn => {
+                    btn.onclick = (e) => {
+                        const name = e.target.dataset.itemName;
+                        const index = +e.target.dataset.paymentIndex;
+                        deletePayment(name, index);
+                    };
+                });
+            }
+            openModal('historyModal');
+        }
+
+        /**
+         * Deletes a specific payment from an item's history.
+         * @param {string} itemName - The name of the item.
+         * @param {number} paymentIndex - The index of the payment in the history array.
+         */
+        function deletePayment(itemName, paymentIndex) {
+            if (!confirm('Are you sure you want to delete this payment? This action cannot be undone.')) {
+                return;
+            }
+
+            const project = app.projectsData[app.activeProjectId];
+            if (!project) return;
+
+            const itemPayments = project.payments[itemName];
+
+            if (!itemPayments || !itemPayments.history || paymentIndex < 0 || paymentIndex >= itemPayments.history.length) {
+                console.error('Invalid payment or index for deletion.');
+                return;
+            }
+
+            itemPayments.history.splice(paymentIndex, 1);
+
+            updateItemPaidTotal(itemName); // Recalculate total paid
+            saveAppDataToLocalStorage(false);
+            closeModal('historyModal');
+            renderPayments();
+            openHistoryModal(itemName); // Re-open history to show updated state
+        }
+
+
+        // Tab & Export functionality ---------------------------------------------------
+
+        /**
+         * Initializes the tab navigation functionality.
+         */
+        function initTabs() {
+            const lastActiveTabId = localStorage.getItem('activeTab') || 'inputs';
+
+            $$('.tab').forEach(b => b.classList.remove('active'));
+            $$('.tabpane').forEach(p => p.classList.remove('active'));
+
+            const initialTabBtn = $(`button[data-tab="${lastActiveTabId}"]`);
+            const initialTabPane = $('#' + lastActiveTabId);
+            if (initialTabBtn && initialTabPane) {
+                initialTabBtn.classList.add('active');
+                initialTabPane.classList.add('active');
+            } else {
+                $('#inputs').classList.add('active');
+                $('button[data-tab="inputs"]').classList.add('active');
+                localStorage.setItem('activeTab', 'inputs');
+            }
+
+
+            $$('.tab').forEach(btn => {
+                btn.onclick = () => {
+                    $$('.tab').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+
+                    const targetTabId = btn.dataset.tab;
+                    $$('.tabpane').forEach(p => p.classList.remove('active'));
+                    $('#' + targetTabId).classList.add('active');
+
+                    localStorage.setItem('activeTab', targetTabId);
+                };
+            });
+        }
+
+        /**
+         * Exports the content of a specified HTML element as a PNG or PDF.
+         * @param {string} targetId - The ID of the HTML element to export.
+         * @param {string} kind - 'png' or 'pdf'.
+         */
+        async function exportPane(targetId, kind = 'png') {
+            const el = document.getElementById(targetId);
+            if (!el) {
+                console.error(`Element with ID "${targetId}" not found for export.`);
+                return;
+            }
+
+            const canvas = await html2canvas(el, {
+                backgroundColor: '#ffffff',
+                scale: 2,
+                windowWidth: el.scrollWidth,
+                windowHeight: el.scrollHeight
+            });
+
+            if (kind === 'png') {
+                const link = document.createElement('a');
+                link.download = `${targetId}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            } else {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+
+                const imgData = canvas.toDataURL('image/png');
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+
+                const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
+                const imgWidth = canvas.width * ratio;
+                const imgHeight = canvas.height * ratio;
+
+                const imgX = (pageWidth - imgWidth) / 2;
+                const imgY = (pageHeight - imgHeight) / 2;
+
+                pdf.addImage(imgData, 'PNG', imgX, imgY, imgWidth, imgHeight);
+                pdf.save(`${targetId}.pdf`);
+            }
+        }
+
+        /**
+         * Initializes export buttons.
+         */
+        function initExport() {
+            $$('[data-export]').forEach(btn => {
+                btn.onclick = () => exportPane(btn.dataset.export, btn.dataset.kind);
+            });
+        }
+
+        // Initial Render -----------------------------------------------------------
+
+        /**
+         * Renders all dynamic UI components of the application.
+         * This function is called on initial load and whenever data changes significantly.
+         */
+        function renderAll() {
+            // Only render if a project is active and data is loaded
+            if (app.activeProjectId && app.projectsData[app.activeProjectId]) {
+                initProjectsUI();
+                bindInputs();
+                renderAreas();
+                renderLabour();
+                renderCoeff();
+                renderResults();
+                renderPayments();
+            } else {
+                // If no active project (e.g., after deleting last one or initial load)
+                // Clear UI elements or show a "No project" message
+                $('#projectSelect').innerHTML = '<option value="">No projects available</option>';
+                $('#projectSelect').disabled = true;
+                $('#renameProjectBtn').disabled = true;
+                $('#deleteProjectBtn').disabled = true;
+
+                // Clear input fields and tables (can be more sophisticated)
+                $('#areas').innerHTML = '<p class="text-gray-400">Add a new area to get started.</p>';
+                $('#labourBody').innerHTML = '';
+                $('#coeffBody').innerHTML = '';
+                $('#areaCostTable').innerHTML = '';
+                $('#pricingTable').innerHTML = '';
+                $('#specialPricingTable').innerHTML = '';
+                $('#purchaseTable').innerHTML = '';
+                $('#paymentsTable').innerHTML = '';
+
+                // Try to initialize project UI to create a default if needed
+                initProjectsUI(); // This will trigger default project creation if none exist
+            }
+        }
+
+        // Initial application setup
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAppDataFromLocalStorage(); // Load data from local storage
+            initTabs();
+            initExport();
+            renderAll(); // Initial render
+
+            $('#resetAllDataBtn').onclick = resetApp;
+            $('#recordPaymentBtn').onclick = () => {
+                populatePaymentItemSelect();
+                openModal('paymentModal');
+            };
+            $('#savePaymentBtn').onclick = recordPayment;
+        });
+    </script>
+</body>
+</html>
